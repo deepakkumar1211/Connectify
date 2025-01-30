@@ -5,13 +5,25 @@ import { SlSettings } from "react-icons/sl";
 import { ClipLoader } from "react-spinners";
 import Cookies from "js-cookie";
 import { useNavigate } from "react-router-dom";
-import NoUser from '../../assets/no-user.jpg';
-
+import moment from "moment"; // for date formatting
+import NoUser from "../../assets/no-user.jpg";
+import { RxCrossCircled } from "react-icons/rx";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle,
+} from "@headlessui/react";
+import SinglePost from "./SinglePost";
 
 const UserProfile = () => {
   const [myProfile, setMyProfile] = useState(null);
   const [isFollowing, setIsFollowing] = useState(false); // Follow state
-
+  const [open, setOpen] = useState(false); // For form modal
+  const [selectedPost, setSelectedPost] = useState(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [seeMore, setSeeMore] = useState(false);
+  const [see, setSee] = useState("See More.");
   const [loading, setLoading] = useState(false); // Loading state for button
   const { id } = useParams();
   const token = Cookies.get("accessToken");
@@ -25,6 +37,11 @@ const UserProfile = () => {
     } else {
       navigate("/settings");
     }
+  };
+
+  const seeMoreFunction = () => {
+    setSeeMore(!seeMore);
+    setSee(see === "See More." ? "See Less." : "See More.");
   };
 
   useEffect(() => {
@@ -51,6 +68,7 @@ const UserProfile = () => {
 
         const data = await response.json();
         setMyProfile(data);
+        // console.log(data.data);
         setIsFollowing(data?.data?.isFollowing); // Initialize follow state
       } catch (err) {
         console.error("Error fetching profile:", err);
@@ -100,6 +118,30 @@ const UserProfile = () => {
     }
   };
 
+  const handlePostClick = (index) => {
+    setSelectedPost(index); // Store the clicked post data
+    setOpen(true);
+  };
+
+  const nextSlide = () => {
+    setCurrentIndex(
+      (prev) => (prev + 1) % myProfile.data.posts[selectedPost].postFile.length
+    );
+  };
+
+  const prevSlide = () => {
+    setCurrentIndex(
+      (prev) =>
+        (prev - 1 + myProfile.data.posts[selectedPost].postFile.length) %
+        myProfile.data.posts[selectedPost].postFile.length
+    );
+  };
+  const postBack = ()=>{
+    setOpen(false);
+    setSee("See More.");
+    setSeeMore(false);
+    setCurrentIndex(0)
+  }
   if (!myProfile)
     return (
       <div className="w-screen h-screen text-3xl text-gray-600 flex items-center justify-center">
@@ -199,6 +241,9 @@ const UserProfile = () => {
         <div className="mt-4 grid grid-cols-3 gap-1 sm:gap-4">
           {myProfile.data.posts.map((post, index) => (
             <div
+              onClick={() => {
+                handlePostClick(index);
+              }}
               key={index}
               className="relative bg-gray-200 w-full aspect-square overflow-hidden"
             >
@@ -210,6 +255,116 @@ const UserProfile = () => {
             </div>
           ))}
         </div>
+        {/* ON POST CLICK SINGLE POST */}
+        {open && myProfile && (
+          <div
+            className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50"
+            onClick={postBack} // Clicking outside closes modal
+          >
+            <div
+              className="bg-white p-4 pt-8 rounded-lg shadow-lg w-11/12 max-w-[500px] max-h-screen overflow-auto mt-2 relative"
+              onClick={(e) => e.stopPropagation()} // Prevents closing when clicking inside
+            >
+              <button
+                onClick={postBack}
+                className="absolute top-1 right-2 text-lg text-gray-600 hover:text-gray-900"
+              >
+                ✖
+              </button>
+              <section className="">
+                <div
+                  onClick={postBack}
+                  className="p-3 flex items-center gap-2 border rounded-lg"
+                >
+                  <div className="w-14 h-14 rounded-full overflow-hidden bg-primaryColor">
+                    <img
+                      src={myProfile.data.avatar || NoUser}
+                      alt="user-profile"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold text-start text-primaryColor">
+                      {myProfile.data.username || "User"}
+                    </h2>
+                    <p className="mt-1 text-sm text-start text-gray-600">
+                      {myProfile.data.fullName || "User"}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-2 text-gray-600 text-justify">
+                  {/* {myProfile.data.posts[selectedPost].description} */}
+                  {myProfile.data.posts[selectedPost].description.length >
+                  200 ? (
+                    <>
+                      {seeMore
+                        ? myProfile.data.posts[selectedPost].description
+                        : myProfile.data.posts[selectedPost].description.slice(
+                            0,
+                            160
+                          ) + ".."}{" "}
+                      <span
+                        onClick={seeMoreFunction}
+                        className="text-primaryColor font-semibold cursor-pointer"
+                      >
+                        {see}
+                      </span>
+                    </>
+                  ) : (
+                    myProfile.data.posts[selectedPost].description
+                  )}
+                </p>
+                <div className="flex flex-col items-center justify-center w-fit pb-2 bg-gray-100">
+                  <div className="relative w-full aspect-square overflow-hidden rounded-sm shadow-lg">
+                    {/* Images */}
+                    <img
+                      src={
+                        myProfile.data.posts[selectedPost].postFile[
+                          currentIndex
+                        ]
+                      }
+                      alt={`Slide ${currentIndex + 1}`}
+                      className="w-full h-full object-contain transition-transform duration-500"
+                    />
+
+                    {/* Left Button */}
+                    <button
+                      onClick={prevSlide}
+                      className="absolute top-1/2 left-2 transform -translate-y-1/2 bg-gray-800/70 text-white p-2 rounded-full hover:bg-gray-600"
+                    >
+                      ❮
+                    </button>
+
+                    {/* Right Button */}
+                    <button
+                      onClick={nextSlide}
+                      className="absolute top-1/2 right-2 transform -translate-y-1/2 bg-gray-800/70 text-white p-2 rounded-full hover:bg-gray-600"
+                    >
+                      ❯
+                    </button>
+                  </div>
+
+                  {/* Dots Navigation */}
+                  <div className="flex mt-4">
+                    {myProfile.data.posts[selectedPost].postFile.map(
+                      (_, index) => (
+                        <div
+                          key={index}
+                          className={`w-2 h-2 mx-1 rounded-full ${
+                            index === currentIndex
+                              ? "bg-primaryColor"
+                              : "bg-gray-300"
+                          }`}
+                          onClick={() => setCurrentIndex(index)}
+                        />
+                      )
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
       </div>
     )
   );
